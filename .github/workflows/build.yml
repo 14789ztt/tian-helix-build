@@ -1,0 +1,46 @@
+name: Build Helix Static MUSL
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout self
+      uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        sudo apt update
+        sudo apt install -y musl-tools pkg-config libgit2-dev libssh2-1-dev
+
+    - name: Add rust target
+      run: rustup target add x86_64-unknown-linux-musl
+
+    - name: Clone Helix (latest)
+      run: git clone https://github.com/helix-editor/helix.git helix
+
+    - name: Build Helix static
+      working-directory: helix
+      env:
+        RUSTFLAGS: "-C target-feature=-crt-static"
+      run: |
+        cargo build --release --target x86_64-unknown-linux-musl
+        mkdir -p dist/hx
+        cp target/x86_64-unknown-linux-musl/release/hx dist/hx/
+        cp -r runtime dist/hx/
+
+    - name: Pack tar.gz
+      working-directory: helix/dist
+      run: |
+        tar -czvf helix-static-x86_64.tar.gz hx
+        mv helix-static-x86_64.tar.gz ../..
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: helix-static-x86_64
+        path: helix-static-x86_64.tar.gz
